@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>送迎管理プロトタイプ</title>
+    <style>
+        :root {
+            --primary: #2196F3;
+            --secondary: #4CAF50;
+            --bg: #f5f5f5;
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: var(--bg); color: #333; }
+        header { background: var(--primary); color: white; padding: 15px; text-align: center; font-weight: bold; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .container { padding: 15px; max-width: 600px; margin: auto; }
+        .card { background: white; border-radius: 12px; padding: 15px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        
+        /* アプリ1用 */
+        .user-info { flex-grow: 1; }
+        .user-name { font-size: 1.1rem; font-weight: bold; display: block; }
+        .user-area-tag { font-size: 0.8rem; background: #e3f2fd; color: #1976d2; padding: 2px 8px; border-radius: 4px; margin-top: 4px; display: inline-block; }
+        
+        .toggle-btn { width: 100px; padding: 10px; border-radius: 8px; border: none; font-weight: bold; transition: 0.2s; }
+        .btn-off { background: #eee; color: #888; }
+        .btn-on { background: var(--secondary); color: white; }
+
+        /* アプリ2用 */
+        .area-section { margin-bottom: 25px; }
+        .area-header { background: #607d8b; color: white; padding: 8px 15px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 10px; }
+        .group-list { background: white; border-radius: 8px; overflow: hidden; }
+        .group-item { padding: 12px 15px; border-bottom: 1px solid #eee; }
+        .group-item:last-child { border-bottom: none; }
+
+        /* ナビ */
+        nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+        nav button { flex: 1; padding: 15px; border: none; background: none; font-size: 0.9rem; color: #888; }
+        nav button.active { color: var(--primary); font-weight: bold; border-top: 3px solid var(--primary); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<header id="header-title">利用者選択</header>
+
+<div id="app1" class="container"></div>
+<div id="app2" class="container hidden"></div>
+
+<nav>
+    <button id="tab1" class="active" onclick="switchApp(1)">① 利用選択</button>
+    <button id="tab2" onclick="switchApp(2)">② 地区別リスト</button>
+</nav>
+
+<script>
+// 30名の架空利用者データ
+const demoData = [
+    { id: 1, name: "佐藤 太郎", area: "精華地区" }, { id: 2, name: "鈴木 一郎", area: "精華地区" },
+    { id: 3, name: "高橋 花子", area: "祝園地区" }, { id: 4, name: "田中 幸子", area: "祝園地区" },
+    { id: 5, name: "渡辺 健二", area: "光台地区" }, { id: 6, name: "伊藤 淳", area: "光台地区" },
+    { id: 7, name: "山本 恵子", area: "桜が丘地区" }, { id: 8, name: "中村 昭", area: "山田地区" },
+    { id: 9, name: "小林 洋子", area: "精華地区" }, { id: 10, name: "加藤 浩", area: "祝園地区" },
+    { id: 11, name: "吉田 真一", area: "光台地区" }, { id: 12, name: "山田 正", area: "山田地区" },
+    { id: 13, name: "佐々木 節子", area: "桜が丘地区" }, { id: 14, name: "山口 剛", area: "精華地区" },
+    { id: 15, name: "松本 芳子", area: "祝園地区" }, { id: 16, name: "井上 隆", area: "光台地区" },
+    { id: 17, name: "木村 和也", area: "桜が丘地区" }, { id: 18, name: "林 幸太", area: "山田地区" },
+    { id: 19, name: "斎藤 みどり", area: "精華地区" }, { id: 20, name: "清水 健一", area: "祝園地区" },
+    { id: 21, name: "山崎 誠", area: "光台地区" }, { id: 22, name: "阿部 順子", area: "桜が丘地区" },
+    { id: 23, name: "森 敏夫", area: "山田地区" }, { id: 24, name: "橋本 康夫", area: "精華地区" },
+    { id: 25, name: "池田 貴美子", area: "祝園地区" }, { id: 26, name: "岩崎 広志", area: "光台地区" },
+    { id: 27, name: "岡田 秀樹", area: "桜が丘地区" }, { id: 28, name: "後藤 充", area: "山田地区" },
+    { id: 29, name: "藤田 茂", area: "精華地区" }, { id: 30, name: "遠藤 麗子", area: "祝園地区" }
+];
+
+// 状態管理
+let users = demoData.map(u => ({ ...u, isPresent: false }));
+const areas = ["精華地区", "祝園地区", "光台地区", "桜が丘地区", "山田地区"];
+
+// アプリ1: 利用者一覧の描画
+function renderApp1() {
+    const app1 = document.getElementById('app1');
+    app1.innerHTML = users.map(user => `
+        <div class="card">
+            <div class="user-info">
+                <span class="user-name">${user.name}</span>
+                <span class="user-area-tag">${user.area}</span>
+            </div>
+            <button class="toggle-btn ${user.isPresent ? 'btn-on' : 'btn-off'}" onclick="toggleUser(${user.id})">
+                ${user.isPresent ? '利用する' : '欠席'}
+            </button>
+        </div>
+    `).join('');
+}
+
+// アプリ2: 地区別グループ化の描画
+function renderApp2() {
+    const app2 = document.getElementById('app2');
+    const presentUsers = users.filter(u => u.isPresent);
+    
+    if (presentUsers.length === 0) {
+        app2.innerHTML = '<p style="text-align:center; padding:50px; color:#999;">利用者が選択されていません</p>';
+        return;
+    }
+
+    app2.innerHTML = areas.map(area => {
+        const areaUsers = presentUsers.filter(u => u.area === area);
+        if (areaUsers.length === 0) return '';
+        
+        return `
+            <div class="area-section">
+                <div class="area-header">${area} (${areaUsers.length}名)</div>
+                <div class="group-list">
+                    ${areaUsers.map(u => `<div class="group-item">${u.name}</div>`).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+// ユーザーの選択切り替え
+function toggleUser(id) {
+    const user = users.find(u => u.id === id);
+    user.isPresent = !user.isPresent;
+    renderApp1();
+}
+
+// タブ切り替え
+function switchApp(num) {
+    const title = document.getElementById('header-title');
+    if (num === 1) {
+        document.getElementById('app1').classList.remove('hidden');
+        document.getElementById('app2').classList.add('hidden');
+        document.getElementById('tab1').classList.add('active');
+        document.getElementById('tab2').classList.remove('active');
+        title.innerText = '利用者選択';
+        renderApp1();
+    } else {
+        document.getElementById('app1').classList.add('hidden');
+        document.getElementById('app2').classList.remove('hidden');
+        document.getElementById('tab1').classList.remove('active');
+        document.getElementById('tab2').classList.add('active');
+        title.innerText = '地区別配車確認';
+        renderApp2();
+    }
+}
+
+// 初回実行
+renderApp1();
+</script>
+
+</body>
+</html>
